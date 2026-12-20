@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="星星爆爆乐">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#211447">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" href="./icon-192.png">
+<title>星星爆爆乐</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;
+-webkit-tap-highlight-color:transparent}
+body{margin:0;background:radial-gradient(ellipse at 20% 10%,#593299,transparent 55%),
+radial-gradient(ellipse at 90% 90%,#173c81,transparent 60%),
+linear-gradient(160deg,#261449,#0b1032);
+color:white;font-family:-apple-system,"Microsoft YaHei",sans-serif;
+min-height:100vh;min-height:100dvh;display:grid;place-items:center;
+touch-action:manipulation;overflow-x:hidden}
+main{width:min(95vw,470px,62dvh);text-align:center;position:relative;
+padding: max(8px,env(safe-area-inset-top)) 0 max(12px,env(safe-area-inset-bottom))}
+header,.row,.tools{display:flex;align-items:center;justify-content:space-between}
+button{border:0;background:none;color:white;cursor:pointer;font:inherit;
+padding:0;touch-action:manipulation}
+header button{background:#ffffff19;border:1px solid #ffffff33;
+width:40px;height:40px;border-radius:14px;font-size:20px}
+h1{font-size:clamp(22px,7vw,34px);margin:0;color:#ffed84;
+font-weight:1000;letter-spacing:2px;text-shadow:0 3px #de7621,0 6px #57227e}
+.row{margin:14px 5px 0;font-size:14px;font-weight:bold}
+#level{padding:6px 14px;background:#7954c8;border-radius:30px}
+#best{color:#ffdc76}
+#score{font-size:clamp(35px,11vw,52px);font-weight:1000;
+text-shadow:0 4px #442479;font-variant-numeric:tabular-nums}
+.progress{height:21px;background:#090d3299;border-radius:30px;
+position:relative;overflow:hidden;margin:6px 4px 14px}
+#bar{background:linear-gradient(90deg,#ff9144,#ffe975);
+height:100%;border-radius:30px;transition:width .3s}
+#target{position:absolute;inset:0;line-height:21px;font-weight:bold;
+font-size:13px;text-shadow:0 1px 3px #310b45}
+#board{aspect-ratio:1;display:grid;grid-template-columns:repeat(10,1fr);
+grid-template-rows:repeat(10,1fr);gap:3px;padding:7px;
+background:#080b32aa;border:2px solid #a58ce74d;
+border-radius:20px;box-shadow:inset 0 4px 15px #0006,0 7px 22px #0003}
+.tile{position:relative;min-width:0;min-height:0;border-radius:23%;
+display:grid;place-items:center;box-shadow:inset 0 3px 3px #ffffff99,
+inset 0 -4px 2px #0003,0 2px 2px #0003}
+.tile svg{width:79%;height:79%;pointer-events:none;
+filter:drop-shadow(0 2px 1px #0003)}
+.tile:active{transform:scale(.85)}
+.c1{background:linear-gradient(145deg,#ff9caa,#ff365c 60%,#cd123f)}
+.c2{background:linear-gradient(145deg,#92edff,#329fff 60%,#1d5cdd)}
+.c3{background:linear-gradient(145deg,#b6ff9a,#2bd787 60%,#06935b)}
+.c4{background:linear-gradient(145deg,#fff6a1,#ffc634 60%,#ef8a15)}
+.c5{background:linear-gradient(145deg,#e9b4ff,#b85cf0 60%,#8734d3)}
+.empty{visibility:hidden}
+.tools{justify-content:space-evenly;margin-top:18px}
+.tool{position:relative;font-weight:bold;font-size:14px;
+display:flex;flex-direction:column;align-items:center;gap:8px}
+.tool i{font-style:normal;border:3px solid #fff9;border-radius:50%;
+width:clamp(50px,15vw,65px);height:clamp(50px,15vw,65px);
+display:grid;place-items:center;font-size:30px;
+box-shadow:inset 0 4px 4px #fff5,inset 0 -5px 2px #0002,0 4px #10123b}
+#hammer i{background:linear-gradient(#ffda63,#ed7820)}
+#shuffle i{background:linear-gradient(#b995ff,#6842e4)}
+#undo i{background:linear-gradient(#7af9c8,#09a58a)}
+.tool b{position:absolute;top:-5px;right:-3px;background:#ff4168;
+border:2px solid white;border-radius:50%;width:24px;
+height:24px;font-size:13px;line-height:20px}
+.tool:active{transform:scale(.9)}
+.tool:disabled{opacity:.4;filter:grayscale(1)}
+.active i{animation:pulse .5s infinite alternate;
+box-shadow:0 0 24px #ffe664!important}
+@keyframes pulse{to{transform:scale(1.12)}}
+.aim .tile{animation:aim .65s infinite alternate}
+@keyframes aim{to{filter:brightness(1.3);transform:scale(.94)}}
+#fx,#sky{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#fx{z-index:30}
+#sky span{position:absolute;animation:twinkle 2s infinite alternate}
+@keyframes twinkle{from{opacity:.12}to{opacity:.8}}
+#mask{position:fixed;inset:0;display:none;place-items:center;
+background:#080620b5;backdrop-filter:blur(6px);z-index:20}
+.panel{background:linear-gradient(155deg,#6445b6,#28205b);
+width:min(85vw,340px);padding:25px;text-align:center;
+border:2px solid #bcacff;border-radius:28px;box-shadow:0 20px 50px #0005}
+.panel h2{color:#ffe377;margin:0 0 12px;font-size:27px}
+.panel p{white-space:pre-line;line-height:1.9}
+.panel button{display:block;width:100%;padding:13px;margin-top:13px;
+border-radius:24px;background:linear-gradient(#ffda66,#f29129);
+box-shadow:0 4px #bc5418;font-weight:bold}
+.panel button+button{background:linear-gradient(#9474eb,#6546bd);
+box-shadow:0 4px #402884}
+#tip{position:fixed;top:36%;left:50%;transform:translate(-50%,-50%);
+background:#1a113eea;padding:12px 18px;border-radius:25px;
+white-space:nowrap;pointer-events:none;opacity:0;
+transition:opacity .2s;z-index:35;font-weight:bold}
+@media(max-height:700px){
+main{width:min(91vw,58dvh)}
+.row{margin-top:6px}
+.tools{margin-top:10px}
+#score{font-size:32px}
+.tool i{width:46px;height:46px;font-size:24px}
+.progress{margin-bottom:8px}
+}
+</style>
+</head>
+<body>
+<div id="sky"></div>
+<main>
+<header>
+<button id="settings">⚙️</button>
+<h1>星星爆爆乐</h1>
+<button id="sound">🔊</button>
+</header>
+<div class="row">
+<span id="level"></span>
+<span id="best"></span>
+</div>
+<div id="score">0</div>
+<div class="progress">
+<div id="bar"></div>
+<div id="target"></div>
+</div>
+<div id="board"></div>
+<div class="tools">
+<button class="tool" id="hammer">
+<i>🔨</i><b id="hc">3</b>锤子</button>
+<button class="tool" id="shuffle">
+<i>🔀</i><b id="sc">3</b>打乱</button>
+<button class="tool" id="undo">
+<i>↩️</i><b id="uc">3</b>撤回一步</button>
+</div>
+</main>
+<div id="fx"></div>
+<div id="tip"></div>
+<div id="mask">
+<div class="panel">
+<h2 id="title"></h2>
+<p id="message"></p>
+<div id="actions"></div>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id)
+const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+const colors=['','#ff5479','#58caff','#65ffad','#ffe862','#dc93ff']
+const star=`<svg viewBox="0 0 100 100">
+<path fill="#fffffff0" stroke="white" stroke-width="3"
+stroke-linejoin="round"
+d="M50 8L63 34 92 39 71 59 76 89 50 75 24 89 29 59 8 39 37 34Z"/>
+</svg>`
+let b=[],score=0,level=1,best=0,h=3,s=3,u=3,historyList=[]
+let aim=false,busy=false,sound=true,audio,timer,finished=false
+const key='StarPopSave2026'
+const goal=()=>1000*level+90*level*(level-1)
+
+for(let i=0;i<65;i++){
+ let e=document.createElement('span')
+ e.textContent='✦'
+ e.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;
+ font-size:${4+Math.random()*10}px;animation-delay:${-Math.random()*3}s`
+ $('sky').append(e)
+}
+
+function save(){
+ try{localStorage.setItem(key,JSON.stringify({
+ b,score,level,best,h,s,u,historyList,sound,finished
+ }))}catch{}
+}
+
+function load(){
+ try{
+ let d=JSON.parse(localStorage.getItem(key))
+ if(!d||!Array.isArray(d.b)||d.b.length!==100)return false
+ ;({b,score,level,best,h,s,u,historyList,sound,finished}=d)
+ return true
+ }catch{return false}
+}
+
+function tone(f=550,d=.15){
+ if(!sound)return
+ try{
+ audio=audio||new(window.AudioContext||window.webkitAudioContext)()
+ if(audio.state==='suspended')audio.resume()
+ let o=audio.createOscillator(),g=audio.createGain()
+ o.frequency.value=f
+ g.gain.setValueAtTime(.11,audio.currentTime)
+ g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d)
+ o.connect(g);g.connect(audio.destination)
+ o.start();o.stop(audio.currentTime+d)
+ }catch{}
+}
+
+function tip(t){
+ clearTimeout(timer)
+ $('tip').textContent=t
+ $('tip').style.opacity=1
+ timer=setTimeout(()=>$('tip').style.opacity=0,1300)
+}
+
+function dialog(t,m,buttons){
+ $('title').textContent=t
+ $('message').textContent=m
+ $('actions').replaceChildren()
+ for(let [name,fn] of buttons){
+ let e=document.createElement('button')
+ e.textContent=name
+ e.onclick=()=>{$('mask').style.display='none';fn()}
+ $('actions').append(e)
+ }
+ $('mask').style.display='grid'
+}
+
+function update(){
+ $('score').textContent=score
+ $('level').textContent='第 '+level+' 关'
+ $('best').textContent='🏆 最高分 '+best
+ $('target').textContent='目标 '+goal()
+ $('bar').style.width=Math.min(100,score/goal()*100)+'%'
+ $('hc').textContent=h
+ $('sc').textContent=s
+ $('uc').textContent=u
+ $('hammer').disabled=h<=0||!b.some(Boolean)
+ $('shuffle').disabled=s<=0||!canShuffle()
+ $('undo').disabled=u<=0||!historyList.length
+ $('hammer').classList.toggle('active',aim)
+ $('board').classList.toggle('aim',aim)
+ $('sound').textContent=sound?'🔊':'🔇'
+}
+
+function render(){
+ $('board').replaceChildren()
+ b.forEach((v,i)=>{
+ let e=document.createElement('button')
+ e.className=v?'tile c'+v:'tile empty'
+ if(v){
+ e.innerHTML=star
+ e.onclick=()=>choose(i)
+ e.setAttribute('aria-label',['','红','蓝','绿','黄','紫'][v]+'色星星')
+ }else e.disabled=true
+ $('board').append(e)
+ })
+ update()
+}
+
+function group(i){
+ let a=[i]
+ for(let j of a)for(let k of [j-10,j+10,j-1,j+1]){
+ if(b[k]&&b[k]===b[i]&&
+ (Math.abs(j-k)===10||Math.floor(j/10)===Math.floor(k/10))
+ &&!a.includes(k))a.push(k)
+ }
+ return a
+}
+
+function moves(){
+ return b.some((v,i)=>v&&
+ (b[i+10]===v||(i%10&&b[i-1]===v)))
+}
+
+function canShuffle(){
+ let a=b.filter(Boolean)
+ return new Set(a).size<a.length
+}
+
+function remember(){
+ historyList.push({b:[...b],score,h,s})
+ if(historyList.length>3)historyList.shift()
+}
+
+function drop(a){
+ let d=Array(100).fill(0),x=0,m=[]
+ for(let c=0;c<10;c++){
+ let j=90+x
+ for(let i=90+c;i>=0;i-=10){
+ if(b[i]&&!a.includes(i)){
+ d[j]=b[i]
+ m.push([i,j])
+ j-=10
+ }}
+ if(j<90+x)x++
+ }
+ b=d
+ return m
+}
+
+function fall(m){
+ let cells=$('board').children
+ let step=cells[1].getBoundingClientRect().left-
+ cells[0].getBoundingClientRect().left
+ for(let [i,j] of m){
+ if(i===j)continue
+ let dx=(i%10-j%10)*step
+ let dy=(Math.floor(i/10)-Math.floor(j/10))*step
+ cells[j].animate([
+ {transform:`translate(${dx}px,${dy}px)`},
+ {transform:'translateY(3px)',offset:.78},
+ {transform:'translateY(-2px)',offset:.91},
+ {transform:'translateY(0)'}
+ ],{duration:310,easing:'ease-out'})
+ }
+}
+
+function effect(x,y,css,text,frames,duration){
+ let e=document.createElement('div')
+ e.style.cssText=`position:absolute;left:${x}px;top:${y}px;${css}`
+ e.textContent=text
+ $('fx').append(e)
+ let a=e.animate(frames,{duration,easing:'ease-out'})
+ a.onfinish=()=>e.remove()
+}
+
+function burst(x,y,col,n=10){
+ for(let i=0;i<n;i++){
+ let angle=Math.random()*Math.PI*2
+ let d=24+Math.random()*63
+ let dx=Math.cos(angle)*d,dy=Math.sin(angle)*d
+ effect(x,y,`font-size:${8+Math.random()*15}px;
+ color:${Math.random()>.3?col:'white'};text-shadow:0 0 8px ${col}`,
+ Math.random()>.5?'★':'✦',[
+ {transform:'translate(-50%,-50%) scale(.4)',opacity:1},
+ {transform:`translate(${dx*.6}px,${dy*.6}px) rotate(110deg) scale(1.2)`,
+ opacity:1,offset:.45},
+ {transform:`translate(${dx}px,${dy+30}px) rotate(250deg) scale(.1)`,
+ opacity:0}],450+Math.random()*260)
+ }
+}
+
+function ring(x,y,col){
+ effect(x,y,`width:32px;height:32px;border-radius:50%;
+ border:3px solid ${col};box-shadow:0 0 20px ${col}`,'',[
+ {transform:'translate(-50%,-50%) scale(.2)',opacity:1},
+ {transform:'translate(-50%,-50%) scale(3.6)',opacity:0}
+ ],420)
+}
+
+function floating(x,y,t){
+ effect(Math.max(70,Math.min(innerWidth-70,x)),y,
+ 'color:#fff48c;font-weight:1000;font-size:28px;white-space:nowrap;text-shadow:0 3px #e87823,0 0 9px #371264',t,[
+ {transform:'translate(-50%,0) scale(.3)',opacity:0},
+ {transform:'translate(-50%,-25px) scale(1.25)',opacity:1,offset:.25},
+ {transform:'translate(-50%,-65px) scale(1)',opacity:1,offset:.72},
+ {transform:'translate(-50%,-100px) scale(.8)',opacity:0}
+ ],950)
+}
+
+async function choose(i){
+ if(busy||finished||!b[i])return
+ let hammer=aim,a=hammer?[i]:group(i)
+ if(!hammer&&a.length<2){
+ $('board').children[i].animate([
+ {transform:'rotate(0)'},{transform:'rotate(-12deg)'},
+ {transform:'rotate(12deg)'},{transform:'rotate(0)'}],180)
+ tone(190,.08)
+ return
+ }
+ busy=true
+ remember()
+ let r=$('board').children[i].getBoundingClientRect()
+ let x=r.left+r.width/2,y=r.top+r.height/2
+ if(hammer){
+ h--;aim=false;update()
+ effect(x,y,'font-size:60px;transform-origin:bottom right','🔨',[
+ {transform:'translate(-40%,-145%) rotate(70deg)'},
+ {transform:'translate(-40%,-65%) rotate(-22deg)',offset:.7},
+ {transform:'translate(-40%,-90%)',opacity:0}],350)
+ await sleep(230)
+ tone(140,.2)
+ ring(x,y,'#ffe45f')
+ $('board').animate([
+ {transform:'translateX(0)'},{transform:'translateX(-5px)'},
+ {transform:'translateX(5px)'},{transform:'translateX(0)'}],180)
+ }
+ let points=hammer?5:a.length*a.length*5
+ score+=points
+ best=Math.max(best,score)
+ for(let j of a){
+ let e=$('board').children[j],r=e.getBoundingClientRect()
+ burst(r.left+r.width/2,r.top+r.height/2,colors[b[j]],a.length>15?5:10)
+ e.animate([
+ {transform:'scale(1)'},
+ {transform:'scale(1.25)',filter:'brightness(1.8)',offset:.4},
+ {transform:'scale(0) rotate(40deg)',opacity:0}
+ ],{duration:190,fill:'forwards'})
+ }
+ ring(x,y,colors[b[i]])
+ floating(x,y,'+'+points)
+ void(0)
+ if(a.length>=5){
+ floating(innerWidth/2,innerHeight*.38,
+ a.length>=16?'PERFECT!':a.length>=12?'AMAZING!':
+ a.length>=8?'GREAT!':'GOOD!')
+ void(0)
+ }
+ $('score').animate([
+ {transform:'scale(1)'},{transform:'scale(1.22)',color:'#ffe567'},
+ {transform:'scale(1)'}],300)
+ update()
+ await sleep(190)
+ let m=drop(a)
+ render();fall(m);save()
+ await sleep(320)
+ busy=false
+ check()
+}
+
+$('hammer').onclick=()=>{
+ if(busy||finished||h<=0)return
+ aim=!aim;update();tone()
+ if(aim)tip('🔨 点击要敲碎的星星')
+}
+
+function mix(){
+ let p=b.map((v,i)=>v?i:-1).filter(i=>i>=0)
+ for(let i=p.length-1;i>0;i--){
+ let x=p[i],y=p[Math.floor(Math.random()*(i+1))]
+ ;[b[x],b[y]]=[b[y],b[x]]
+ }
+ if(moves())return
+ let color=[1,2,3,4,5].find(c=>b.filter(v=>v===c).length>=2)
+ if(!color)return
+ for(let k of p){
+ let l=b[k-10]?k-10:(k%10&&b[k-1]?k-1:-1)
+ if(l<0)continue
+ let i=p.find(j=>b[j]===color)
+ ;[b[k],b[i]]=[b[i],b[k]]
+ let j=p.find(j=>j!==k&&b[j]===color)
+ ;[b[l],b[j]]=[b[j],b[l]]
+ return
+ }
+}
+
+$('shuffle').onclick=async()=>{
+ if(busy||finished||s<=0||!canShuffle())return
+ busy=true;remember();s--;aim=false;update();tone(440)
+ for(let e of $('board').children)e.animate([
+ {transform:'scale(1)'},{transform:'scale(.1) rotate(190deg)',opacity:.1}
+ ],{duration:260,fill:'forwards'})
+ await sleep(260)
+ mix();render();save()
+ for(let e of $('board').children)e.animate([
+ {transform:'scale(.1) rotate(-190deg)',opacity:.1},
+ {transform:'scale(1.12)',offset:.8},{transform:'scale(1)'}],300)
+ tone(830,.2)
+ await sleep(310)
+ busy=false;check()
+}
+
+async function undo(){
+ if(busy||u<=0||!historyList.length)return
+ busy=true;aim=false;finished=false
+ let old=historyList.pop()
+ b=old.b;score=old.score;h=old.h;s=old.s;u--
+ render();save();tone(480)
+ for(let e of $('board').children)e.animate([
+ {transform:'scale(.4)',opacity:.3},
+ {transform:'scale(1.1)',offset:.8},
+ {transform:'scale(1)'}],280)
+ await sleep(290)
+ busy=false;check()
+}
+$('undo').onclick=undo
+
+function check(){
+    if(busy || finished || moves()) return;
+    settle();
+}
+
+function settle(){
+    if(busy) return;
+
+    const left = b.filter(Boolean).length;
+    const bonus = Math.max(0, 2000 - left * left * 20);
+    const total = score + bonus;
+    const targetScore = goal();
+
+    best = Math.max(best, total);
+
+    if(total >= targetScore){
+
+        busy = true;
+        aim = false;
+        finished = false;
+
+        // 自动累加奖励
+        score = total;
+        update();
+
+        // 播放过关音乐
+        [523,659,784,1047,1319].forEach((f,i)=>{
+            setTimeout(()=>tone(f,.3),i*100);
+        });
+
+        // 播放礼花特效
+        for(let i=0;i<10;i++){
+            setTimeout(()=>{
+                burst(
+                    30+Math.random()*(innerWidth-60),
+                    50+Math.random()*innerHeight*.65,
+                    colors[1+Math.floor(Math.random()*5)],
+                    20
+                );
+            },i*90);
+        }
+
+        // 显示奖励文字，不需要点击
+        if(left === 0){
+            tip('🏆 全部消除！奖励 +2000');
+        }else if(bonus > 0){
+            tip('⭐ 剩余 '+left+' 颗  奖励 +'+bonus);
+        }else{
+            tip('🎉 第 '+level+' 关通过！');
+        }
+
+        // 自动进入下一关
+        setTimeout(()=>{
+            level++;
+            newBoard();
+
+            tip('✨ 第 '+level+' 关');
+            tone(880,.25);
+        },1300);
+
+    }else{
+
+        // 未达到目标时结束游戏
+        finished = true;
+        update();
+        save();
+
+        tone(180,.35);
+
+        let buttons = [
+            ['重新挑战',restart]
+        ];
+
+        if(u > 0 && historyList.length){
+            buttons.push(['撤回一步',undo]);
+        }
+
+        dialog(
+            '游戏结束',
+            '剩余星星 '+left+' 颗\n'+
+            '星星奖励 +'+bonus+'\n'+
+            '最终得分 '+total+'\n'+
+            '目标分数 '+targetScore,
+            buttons
+        );
+    }
+}
+function newBoard(){
+ h=s=u=3
+ aim=busy=finished=false
+ historyList=[]
+ do{
+ b=Array.from({length:100},()=>1+Math.floor(Math.random()*5))
+ }while(!moves())
+ render();save()
+ Array.from($('board').children).forEach((e,i)=>
+ e.animate([
+ {opacity:0,transform:'translateY(-42px) scale(.5)'},
+ {opacity:1,transform:'translateY(3px) scale(1.07)',offset:.8},
+ {opacity:1,transform:'translateY(0) scale(1)'}
+ ],{duration:320,delay:Math.floor(i/10)*20,fill:'backwards'}))
+}
+
+function restart(){score=0;level=1;newBoard()}
+
+$('sound').onclick=()=>{
+ sound=!sound;update();save();tone(720)
+}
+
+$('settings').onclick=()=>{
+ if(busy||finished)return
+ dialog('⚙️ 游戏设置',
+ '点击两颗及以上相邻的同色星星进行消除。\n一次消除越多，得分越高！\n每关赠送三种道具各 3 次。',[
+ ['继续游戏',()=>{}],
+ [sound?'关闭音效':'开启音效',()=>{
+ sound=!sound;update();save();tone()}],
+ ['重新开始',()=>dialog('重新开始？',
+ '本次闯关进度将清空，最高分保留。',[
+ ['确认重新开始',restart],['取消',()=>{}]])]
+ ])
+}
+
+if(load()){
+ render()
+ if(finished)settle()
+ else check()
+}else newBoard()
+
+if('serviceWorker' in navigator&&window.isSecureContext&&
+ location.protocol!=='file:'){
+ navigator.serviceWorker.register('./sw.js').catch(console.warn)
+}
+</script>
+<!-- STAR_FX_START -->
+<script>
+(()=>{
+"use strict";
+
+const board=document.getElementById("board");
+const fx=document.getElementById("fx");
+
+let ctx=null;
+let output=null;
+let particles=0;
+
+function initSound(){
+  if(!sound)return;
+
+  try{
+    if(!ctx){
+      const AC=window.AudioContext||
+               window.webkitAudioContext;
+
+      if(!AC)return;
+
+      ctx=new AC();
+
+      output=ctx.createGain();
+      output.gain.value=.58;
+
+      const limiter=ctx.createDynamicsCompressor();
+      limiter.threshold.value=-16;
+      limiter.knee.value=12;
+      limiter.ratio.value=5;
+      limiter.attack.value=.004;
+      limiter.release.value=.16;
+
+      output.connect(limiter);
+      limiter.connect(ctx.destination);
+    }
+
+    if(ctx.state==="suspended"){
+      ctx.resume().catch(()=>{});
+    }
+  }catch(e){}
+}
+
+document.addEventListener(
+  "pointerdown",initSound,{passive:true}
+);
+
+document.addEventListener(
+  "touchstart",initSound,{passive:true}
+);
+
+function synth(f1,f2,duration,volume,wave="sine",delay=0){
+  if(!sound)return;
+
+  initSound();
+
+  if(!ctx||!output)return;
+
+  try{
+    const t=ctx.currentTime+delay;
+    const o=ctx.createOscillator();
+    const g=ctx.createGain();
+
+    o.type=wave;
+
+    o.frequency.setValueAtTime(f1,t);
+    o.frequency.exponentialRampToValueAtTime(
+      Math.max(30,f2),
+      t+duration
+    );
+
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.exponentialRampToValueAtTime(
+      volume,t+.003
+    );
+
+    g.gain.exponentialRampToValueAtTime(
+      .0001,t+duration
+    );
+
+    o.connect(g);
+    g.connect(output);
+
+    o.start(t);
+    o.stop(t+duration+.02);
+
+    o.onended=()=>{
+      o.disconnect();
+      g.disconnect();
+    };
+  }catch(e){}
+}
+
+// 水晶星星落地
+function landingSound(height,index){
+
+  if(!sound)return;
+
+  initSound();
+
+  if(!ctx||!output)return;
+
+  try{
+
+    const now=ctx.currentTime;
+
+    const strength=Math.min(
+      1,
+      Math.max(.25,height/8)
+    );
+
+    const randomPitch=.94+Math.random()*.12;
+
+    const volume=
+      (.65+strength*.35)*
+      (1-Math.min(index,4)*.085);
+
+    // 第一层：装满东西的箱子撞击地面
+    function thump(start,freq,endFreq,duration,vol){
+
+      const osc=ctx.createOscillator();
+      const gain=ctx.createGain();
+
+      osc.type="sine";
+
+      osc.frequency.setValueAtTime(
+        freq*randomPitch,start
+      );
+
+      osc.frequency.exponentialRampToValueAtTime(
+        endFreq*randomPitch,
+        start+duration
+      );
+
+      gain.gain.setValueAtTime(.0001,start);
+
+      gain.gain.exponentialRampToValueAtTime(
+        vol*volume,
+        start+.004
+      );
+
+      gain.gain.exponentialRampToValueAtTime(
+        .0001,
+        start+duration
+      );
+
+      osc.connect(gain);
+      gain.connect(output);
+
+      osc.start(start);
+      osc.stop(start+duration+.02);
+
+      osc.onended=()=>{
+        osc.disconnect();
+        gain.disconnect();
+      };
+    }
+
+    // 第二层：纸板震动和摩擦声
+    function cardboard(
+      start,
+      frequency,
+      duration,
+      vol,
+      resonance
+    ){
+
+      const length=Math.ceil(
+        ctx.sampleRate*duration
+      );
+
+      const buffer=ctx.createBuffer(
+        1,length,ctx.sampleRate
+      );
+
+      const data=buffer.getChannelData(0);
+
+      let previous=0;
+
+      for(let i=0;i<length;i++){
+
+        const white=Math.random()*2-1;
+
+        previous=previous*.56+white*.44;
+
+        data[i]=previous;
+      }
+
+      const source=ctx.createBufferSource();
+      source.buffer=buffer;
+
+      const filter=ctx.createBiquadFilter();
+      filter.type="bandpass";
+
+      filter.frequency.value=
+        frequency*randomPitch;
+
+      filter.Q.value=resonance;
+
+      const lowpass=ctx.createBiquadFilter();
+      lowpass.type="lowpass";
+      lowpass.frequency.value=850;
+
+      const gain=ctx.createGain();
+
+      gain.gain.setValueAtTime(.0001,start);
+
+      gain.gain.exponentialRampToValueAtTime(
+        vol*volume,
+        start+.003
+      );
+
+      gain.gain.exponentialRampToValueAtTime(
+        .0001,
+        start+duration
+      );
+
+      source.connect(filter);
+      filter.connect(lowpass);
+      lowpass.connect(gain);
+      gain.connect(output);
+
+      source.start(start);
+
+      source.onended=()=>{
+        source.disconnect();
+        filter.disconnect();
+        lowpass.disconnect();
+        gain.disconnect();
+      };
+    }
+
+    // 主撞击：低沉的咚声
+    thump(
+      now,
+      148-strength*23,
+      65,
+      .145+strength*.055,
+      .34
+    );
+
+    // 箱体共鸣：增加厚实感
+    thump(
+      now+.004,
+      205,
+      110,
+      .105,
+      .115
+    );
+
+    // 纸箱接触地面的噗声
+    cardboard(
+      now,
+      290,
+      .115,
+      .48,
+      .75
+    );
+
+    // 瓦楞纸轻微形变
+    cardboard(
+      now+.009,
+      460,
+      .078,
+      .24,
+      .65
+    );
+
+    // 箱内物品惯性碰撞
+    cardboard(
+      now+.027,
+      230,
+      .095,
+      .29,
+      .90
+    );
+
+    thump(
+      now+.032,
+      115,
+      72,
+      .085,
+      .105
+    );
+
+    // 较高位置落下时的轻微回弹
+    if(height>=3){
+
+      thump(
+        now+.092,
+        122,
+        68,
+        .079,
+        .075
+      );
+
+      cardboard(
+        now+.096,
+        310,
+        .059,
+        .15,
+        .7
+      );
+    }
+
+  }catch(e){}
+}
+function explosionSound(n){
+
+  if(!sound)return;
+
+  initSound();
+
+  if(!ctx||!output)return;
+
+  try{
+
+    const count=Math.max(1,Math.floor(n));
+
+    const now=ctx.currentTime+.008;
+
+    // 根据消除数量决定爆破速度
+    function getInterval(num){
+
+      if(num<=2)return .090;
+      if(num===3)return .080;
+      if(num===4)return .070;
+      if(num===5)return .060;
+      if(num<=7)return .052;
+      if(num<=9)return .045;
+      if(num<=12)return .038;
+      if(num<=15)return .030;
+      if(num<=19)return .027;
+      if(num<=25)return .025;
+      if(num<=35)return .022;
+
+      return .018;
+    }
+
+    const interval=getInterval(count);
+
+    // 控制大量星星同时消除时的音量
+    const volumeScale=
+      count<=5?1:
+      count<=10?.90:
+      count<=20?.78:
+      count<=35?.68:.58;
+
+    // 每一次消除使用独立的音量控制
+    const groupGain=ctx.createGain();
+
+    groupGain.gain.value=volumeScale;
+
+    groupGain.connect(output);
+
+    // 预先生成一小段柔和噪声
+    const noiseLength=Math.ceil(
+      ctx.sampleRate*.12
+    );
+
+    const noiseBuffer=ctx.createBuffer(
+      1,noiseLength,ctx.sampleRate
+    );
+
+    const data=noiseBuffer.getChannelData(0);
+
+    let previous=0;
+
+    for(let j=0;j<noiseLength;j++){
+
+      const white=Math.random()*2-1;
+
+      previous=previous*.52+white*.48;
+
+      data[j]=previous;
+    }
+
+    // 单颗星星的气泡爆破主体
+    function popTone(
+      start,
+      freq,
+      endFreq,
+      duration,
+      volume
+    ){
+
+      const osc=ctx.createOscillator();
+
+      const gain=ctx.createGain();
+
+      osc.type="sine";
+
+      osc.frequency.setValueAtTime(
+        freq,start
+      );
+
+      osc.frequency.exponentialRampToValueAtTime(
+        endFreq,
+        start+duration
+      );
+
+      gain.gain.setValueAtTime(
+        .0001,start
+      );
+
+      gain.gain.exponentialRampToValueAtTime(
+        volume,start+.0025
+      );
+
+      gain.gain.exponentialRampToValueAtTime(
+        .0001,start+duration
+      );
+
+      osc.connect(gain);
+      gain.connect(groupGain);
+
+      osc.start(start);
+      osc.stop(start+duration+.008);
+
+      osc.onended=()=>{
+        osc.disconnect();
+        gain.disconnect();
+      };
+    }
+
+    // 单颗星星破裂时的空气声音
+    function popAir(
+      start,
+      frequency,
+      duration,
+      volume
+    ){
+
+      const src=ctx.createBufferSource();
+
+      src.buffer=noiseBuffer;
+
+      src.playbackRate.value=
+        .90+Math.random()*.20;
+
+      const filter=ctx.createBiquadFilter();
+
+      filter.type="lowpass";
+
+      filter.frequency.setValueAtTime(
+        frequency,start
+      );
+
+      filter.frequency.exponentialRampToValueAtTime(
+        180,start+duration
+      );
+
+      filter.Q.value=.68;
+
+      const gain=ctx.createGain();
+
+      gain.gain.setValueAtTime(
+        .0001,start
+      );
+
+      gain.gain.exponentialRampToValueAtTime(
+        volume,start+.002
+      );
+
+      gain.gain.exponentialRampToValueAtTime(
+        .0001,start+duration
+      );
+
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(groupGain);
+
+      src.start(start);
+      src.stop(start+duration+.005);
+
+      src.onended=()=>{
+        src.disconnect();
+        filter.disconnect();
+        gain.disconnect();
+      };
+    }
+
+    // 每颗星星产生一次独立爆破
+    for(let i=0;i<count;i++){
+
+      const first=i===0;
+      const last=i===count-1;
+
+      const progress=
+        count===1?0:i/(count-1);
+
+      // 爆破间隔轻微随机变化
+      const jitter=
+        first?0:
+        (Math.random()-.5)*interval*.13;
+
+      const start=
+        now+i*interval+jitter;
+
+      // 每颗星星音高轻微不同
+      const variation=.88+Math.random()*.24;
+
+      let baseFrequency=
+        (225+Math.sin(i*1.8)*24+
+        progress*14)*variation;
+
+      // 第一颗偏低沉
+      if(first){
+        baseFrequency*=.90;
+      }
+
+      // 最后一颗厚实收尾
+      if(last){
+        baseFrequency*=.78;
+      }
+
+      const duration=
+        last?.105:
+        count>=15?.042:
+        count>=8?.052:.068;
+
+      const volume=
+        (.17+Math.random()*.04)*
+        (first?1.10:1)*
+        (last?1.16:1);
+
+      // 气泡主体
+      popTone(
+        start,
+        baseFrequency,
+        75+Math.random()*22,
+        duration,
+        volume
+      );
+
+      // 空气破裂
+      popAir(
+        start,
+        480+Math.random()*145,
+        duration*.80,
+        .24+Math.random()*.055
+      );
+
+      // 最后一颗加入低频共鸣
+      // 与最后一次爆破同时发生
+      if(last&&count>=3){
+
+        popTone(
+          start+.002,
+          138,
+          62,
+          .125,
+          .095
+        );
+
+        popAir(
+          start+.002,
+          340,
+          .095,
+          .12
+        );
+      }
+    }
+
+    // 播放结束后释放音频节点
+    const endTime=
+      now+(count-1)*interval+.25;
+
+    const cleanup=()=>{
+
+      if(ctx.currentTime<endTime){
+        setTimeout(cleanup,250);
+        return;
+      }
+
+      groupGain.disconnect();
+    };
+
+    setTimeout(
+      cleanup,
+      ((count-1)*interval+.30)*1000
+    );
+
+  }catch(e){
+    console.warn("连续爆破音效异常",e);
+  }
+}
+function particle(x,y,style,text,frames,duration){
+  if(particles>=190)return;
+
+  particles++;
+
+  const e=document.createElement("div");
+
+  e.style.cssText=`
+    position:absolute;
+    pointer-events:none;
+    left:${x}px;
+    top:${y}px;
+    will-change:transform,opacity;
+    ${style}
+  `;
+
+  e.textContent=text;
+  fx.appendChild(e);
+
+  const a=e.animate(frames,{
+    duration,
+    easing:"linear",
+    fill:"forwards"
+  });
+
+  let removed=false;
+
+  function remove(){
+    if(removed)return;
+    removed=true;
+    particles--;
+    e.remove();
+  }
+
+  a.onfinish=remove;
+  a.oncancel=remove;
+}
+
+// 爆炸中心闪光
+function flash(x,y,color,size=65){
+  particle(
+    x,y,
+    `width:${size}px;height:${size}px;
+    border-radius:50%;
+    background:radial-gradient(circle,
+      white 0%,
+      #ffffffed 12%,
+      ${color} 36%,
+      transparent 72%);
+    mix-blend-mode:screen;`,
+    "",
+    [
+      {
+        transform:"translate(-50%,-50%) scale(.15)",
+        opacity:.9
+      },
+      {
+        transform:"translate(-50%,-50%) scale(1.1)",
+        opacity:1,
+        offset:.23
+      },
+      {
+        transform:"translate(-50%,-50%) scale(1.7)",
+        opacity:0
+      }
+    ],
+    245
+  );
+}
+
+// 双层冲击波
+function shockwave(x,y,color,size){
+  particle(
+    x,y,
+    `width:30px;height:30px;
+     border:2px solid ${color};
+     border-radius:50%;
+     box-shadow:
+       0 0 12px ${color},
+       inset 0 0 10px ${color};`,
+    "",
+    [
+      {
+        transform:"translate(-50%,-50%) scale(.25)",
+        opacity:1
+      },
+      {
+        transform:`translate(-50%,-50%) scale(${size*.65})`,
+        opacity:.70,
+        offset:.45
+      },
+      {
+        transform:`translate(-50%,-50%) scale(${size})`,
+        opacity:0
+      }
+    ],
+    420
+  );
+}
+
+// 放射状爆炸光线
+function rays(x,y,color,n){
+  for(let i=0;i<n;i++){
+    let angle=
+      Math.PI*2*i/n+
+      Math.random()*.26;
+
+    let d=35+Math.random()*65;
+
+    let dx=Math.cos(angle)*d;
+    let dy=Math.sin(angle)*d;
+
+    let deg=angle*180/Math.PI;
+
+    particle(
+      x,y,
+      `width:${14+Math.random()*18}px;
+       height:${2+Math.random()*2}px;
+       border-radius:10px;
+       background:linear-gradient(
+         90deg,transparent,${color},white);
+       filter:drop-shadow(0 0 4px ${color});`,
+      "",
+      [
+        {
+          transform:`translate(-50%,-50%)
+          rotate(${deg}deg) scale(.15)`,
+          opacity:1
+        },
+        {
+          transform:`translate(${dx*.6}px,${dy*.6}px)
+          rotate(${deg}deg) scale(1.2)`,
+          opacity:1,
+          offset:.38
+        },
+        {
+          transform:`translate(${dx}px,${dy}px)
+          rotate(${deg}deg) scale(.15)`,
+          opacity:0
+        }
+      ],
+      260+Math.random()*160
+    );
+  }
+}
+
+// 带重力的星星碎片
+function fragments(x,y,color,count){
+  for(let i=0;i<count;i++){
+    let a=Math.random()*Math.PI*2;
+    let speed=55+Math.random()*95;
+
+    let vx=Math.cos(a)*speed;
+    let vy=Math.sin(a)*speed-45;
+
+    let spin=Math.random()*700-350;
+
+    let size=7+Math.random()*13;
+
+    let c=Math.random()<.30?
+      "#fff4a0":color;
+
+    let frames=[];
+
+    for(let j=0;j<=8;j++){
+      let t=j/8;
+
+      let dx=vx*t;
+      let dy=vy*t+125*t*t;
+
+      let scale=
+        t<.20?.5+t*3:
+        1.1*(1-t)+.08;
+
+      frames.push({
+        transform:
+          `translate(${dx}px,${dy}px)
+           rotate(${spin*t}deg)
+           scale(${scale})`,
+        opacity:t<.58?1:
+          Math.max(0,(1-t)/.42),
+        offset:t
+      });
+    }
+
+    particle(
+      x,y,
+      `font-size:${size}px;
+       font-weight:bold;
+       color:${c};
+       text-shadow:
+         0 0 5px ${c},
+         0 0 9px ${c};`,
+      Math.random()>.35?"★":"✦",
+      frames,
+      480+Math.random()*360
+    );
+  }
+}
+
+// 金色星尘
+function goldenDust(x,y,n){
+  for(let i=0;i<n;i++){
+
+    const dx=(Math.random()-.5)*180;
+    const dy=-35-Math.random()*120;
+
+    particle(
+      x,y,
+      `font-size:${8+Math.random()*12}px;
+       color:#fff7b2;
+       text-shadow:0 0 7px #ffd62c;`,
+      "✦",
+      [
+        {
+          transform:"scale(.2)",
+          opacity:0
+        },
+        {
+          transform:`translate(${dx*.5}px,${dy*.5}px)
+          rotate(90deg) scale(1.35)`,
+          opacity:1,
+          offset:.35
+        },
+        {
+          transform:`translate(${dx}px,${dy}px)
+          rotate(240deg) scale(.15)`,
+          opacity:0
+        }
+      ],
+      600+Math.random()*330
+    );
+  }
+}
+
+// 替换原来的爆炸粒子
+burst=function(x,y,color,count=10){
+  flash(x,y,color,48);
+
+  fragments(
+    x,y,color,
+    Math.min(6,Math.max(3,Math.round(count*.5)))
+  );
+};
+
+// 增强消除瞬间
+const oldChoose=choose;
+
+choose=async function(i){
+  if(busy||finished||!b[i])return;
+
+  const hammerUsed=aim;
+  const list=hammerUsed?[i]:group(i);
+
+  if(!hammerUsed&&list.length<2){
+    return oldChoose(i);
+  }
+
+  const n=list.length;
+  const color=colors[b[i]];
+  let x=0,y=0;
+
+  for(const j of list){
+    const r=board.children[j].getBoundingClientRect();
+
+    x+=(r.left+r.width/2)/n;
+    y+=(r.top+r.height/2)/n;
+  }
+
+  function explode(){
+
+    explosionSound(n);
+
+    flash(
+      x,y,color,
+      Math.min(165,65+n*5)
+    );
+
+    shockwave(
+      x,y,color,
+      Math.min(7,2.5+n*.25)
+    );
+
+    rays(
+      x,y,color,
+      Math.min(24,7+n)
+    );
+
+    goldenDust(
+      x,y,
+      Math.min(22,4+n)
+    );
+
+    if(n>=5||hammerUsed){
+      setTimeout(()=>{
+        shockwave(x,y,"#fff4aa",4.3);
+      },70);
+    }
+
+    if(n>=10){
+      board.animate([
+        {transform:"translate(0,0)"},
+        {transform:"translate(-3px,2px)"},
+        {transform:"translate(3px,-2px)"},
+        {transform:"translate(-2px,-1px)"},
+        {transform:"translate(2px,1px)"},
+        {transform:"translate(0,0)"}
+      ],220);
+    }
+
+    if(n>=12){
+      board.animate([
+        {filter:"brightness(1)"},
+        {filter:"brightness(1.28)"},
+        {filter:"brightness(1)"}
+      ],310);
+    }
+
+    if(n>=16){
+      for(let k=0;k<5;k++){
+        setTimeout(()=>{
+          const xx=
+            35+Math.random()*(innerWidth-70);
+
+          const yy=
+            innerHeight*.20+
+            Math.random()*innerHeight*.50;
+
+          const cc=
+            colors[1+Math.floor(Math.random()*5)];
+
+          rays(xx,yy,cc,8);
+          fragments(xx,yy,cc,8);
+        },k*90);
+      }
+    }
+
+    if(n>=20){
+      setTimeout(()=>{
+        floating(
+          innerWidth/2,
+          innerHeight*.56,
+          "FANTASTIC!"
+        );
+      },230);
+    }
+  }
+
+  if(hammerUsed){
+    setTimeout(explode,230);
+  }else{
+    explode();
+  }
+
+  return oldChoose(i);
+};
+
+// 升级星星物理下落与声音
+fall=function(movement){
+
+  const cells=board.children;
+
+  if(cells.length<2)return;
+
+  const step=
+    cells[1].getBoundingClientRect().left-
+    cells[0].getBoundingClientRect().left;
+
+  const hits=new Map();
+
+  for(const [from,to] of movement){
+
+    if(from===to)continue;
+
+    const column=to%10;
+
+    const height=
+      Math.floor(to/10)-
+      Math.floor(from/10);
+
+    const dx=(from%10-to%10)*step;
+    const dy=-height*step;
+
+    const duration=Math.min(
+      310,
+      190+Math.max(0,height)*14
+    );
+
+    const bounce=Math.min(
+      8,
+      2+Math.max(0,height)*.8
+    );
+
+    if(height<=0){
+      cells[to].animate([
+        {transform:`translateX(${dx}px)`},
+        {transform:"translateX(0)"}
+      ],{
+        duration:180,
+        easing:"ease-out"
+      });
+
+      continue;
+    }
+
+    cells[to].animate([
+      {
+        transform:`translate(${dx}px,${dy}px)`,
+        easing:"cubic-bezier(.4,0,.9,.7)"
+      },
+      {
+        transform:"translateY(0) scale(1.10,.86)",
+        offset:.70
+      },
+      {
+        transform:`translateY(${-bounce}px)
+        scale(.96,1.06)`,
+        offset:.84
+      },
+      {
+        transform:"translateY(1px) scale(1.03,.97)",
+        offset:.94
+      },
+      {
+        transform:"translateY(0) scale(1)"
+      }
+    ],{
+      duration,
+      easing:"linear"
+    });
+
+    if(!hits.has(column)||
+       hits.get(column).height<height){
+
+      hits.set(column,{
+        height,
+        time:duration*.70
+      });
+    }
+  }
+
+  const sounds=Array.from(hits.values())
+    .sort((a,b)=>b.height-a.height)
+    .slice(0,3);
+
+  sounds.sort((a,b)=>a.time-b.time);
+
+  let previous=-100;
+
+  sounds.forEach((hit,index)=>{
+    const delay=Math.max(hit.time,previous+29);
+    previous=delay;
+
+    setTimeout(()=>{
+      landingSound(hit.height,index);
+    },delay);
+  });
+};
+
+// 新关卡星星入场音
+const oldNewBoard=newBoard;
+
+newBoard=function(){
+
+  oldNewBoard();
+
+  for(let i=0;i<5;i++){
+    setTimeout(()=>{
+      landingSound(2+i%3,i);
+    },245+i*42);
+  }
+};
+
+// 更新当前棋盘的事件
+render();
+
+})();
+</script>
+<!-- STAR_FX_END -->
+</body>
+</html>
