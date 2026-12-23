@@ -2,98 +2,337 @@ name: StarPop Android APK
 
 on:
   workflow_dispatch:
+
   push:
     branches:
       - main
     paths:
       - ".github/workflows/build-apk.yml"
+      - "index.html"
+      - "icon-512.png"
 
 permissions:
   contents: read
 
 jobs:
   build:
+
     name: Build StarPop APK
-    runs-on: ubuntu-latest
+
+    runs-on: ubuntu-24.04
+
+    timeout-minutes: 30
 
     steps:
+
+      # ==========================================
+      # 1. 下载游戏源文件
+      # ==========================================
+
       - name: Download game files
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # ==========================================
+      # 2. 检查游戏文件
+      # ==========================================
+
+      - name: Check game files
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "=================================="
+          echo "StarPop Android Build"
+          echo "=================================="
+
+          echo "Current directory:"
+          pwd
+
+          echo "Game files:"
+          ls -lah
+
+          if [ ! -s "index.html" ]; then
+            echo "::error::Missing index.html"
+            exit 1
+          fi
+
+          if [ ! -s "icon-512.png" ]; then
+            echo "::error::Missing icon-512.png"
+            exit 1
+          fi
+
+          echo "Game HTML found"
+          echo "Game icon found"
+          echo "Game files OK"
+
+      # ==========================================
+      # 3. 配置Java 17
+      # ==========================================
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # ==========================================
+      # 4. 检查Android SDK
+      # 使用GitHub系统自带的SDK
+      # ==========================================
 
-      - name: Install Android SDK
+      - name: Check Android SDK
+        shell: bash
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          set -euo pipefail
+
+          echo "Checking Java..."
+          java -version
+
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+
+          echo "Android SDK directory:"
+          echo "$SDK_DIR"
+
+          if [ ! -d "$SDK_DIR" ]; then
+            echo "::error::Android SDK directory not found"
+            exit 1
+          fi
+
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+
+          echo "Installed platforms:"
+          ls "$SDK_DIR/platforms" || true
+
+          echo "Installed build tools:"
+          ls "$SDK_DIR/build-tools" || true
+
+          PACKAGES=()
+
+          if [ ! -f "$SDK_DIR/platforms/android-35/android.jar" ]; then
+            PACKAGES+=("platforms;android-35")
+          fi
+
+          if [ ! -x "$SDK_DIR/build-tools/35.0.0/apksigner" ]; then
+            PACKAGES+=("build-tools;35.0.0")
+          fi
+
+          if [ "${#PACKAGES[@]}" -gt 0 ]; then
+
+            echo "Installing missing Android SDK components..."
+
+            SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+
+            if [ ! -x "$SDKMANAGER" ]; then
+              SDKMANAGER="$(command -v sdkmanager || true)"
+            fi
+
+            if [ -z "$SDKMANAGER" ]; then
+              echo "::error::sdkmanager not found"
+              exit 1
+            fi
+
+            "$SDKMANAGER" \
+              --sdk_root="$SDK_DIR" \
+              "${PACKAGES[@]}"
+
+          else
+
+            echo "Android SDK already installed"
+
+          fi
+
+          test -f "$SDK_DIR/platforms/android-35/android.jar"
+          test -x "$SDK_DIR/build-tools/35.0.0/apksigner"
+
+          echo "Android SDK is ready"
+
+      # ==========================================
+      # 5. 配置Gradle
+      # ==========================================
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.11.1"
 
-      - name: Check game files
+      - name: Check Gradle
+        shell: bash
         run: |
-          test -s index.html
-          test -s icon-512.png
-          echo "Game files ready"
-          ls -lh
+          set -euo pipefail
+          gradle --version
+          java -version
 
-      - name: Create Android project
+      # ==========================================
+      # 6. 创建安卓工程目录
+      # ==========================================
+
+      - name: Create Android project folders
+        shell: bash
         run: |
-          mkdir -p android/app/src/main/java/com/shaoyu/starpop
+          set -euo pipefail
+
+          mkdir -p android
+
+          mkdir -p android/app
+
+          mkdir -p android/app/src/main
+
           mkdir -p android/app/src/main/assets
-          mkdir -p android/app/src/main/res/drawable-nodpi
+
           mkdir -p android/app/src/main/res/values
 
-          cp index.html android/app/src/main/assets/
+          mkdir -p android/app/src/main/res/drawable-nodpi
+
+          mkdir -p android/app/src/main/java/com/shaoyu/starpop
+
+          printf 'sdk.dir=%s\n' "$ANDROID_HOME" \
+            > android/local.properties
+
+          echo "Android folders created"
+
+      # ==========================================
+      # 7. 复制游戏资源
+      # ==========================================
+
+      - name: Copy game resources
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cp index.html \
+            android/app/src/main/assets/index.html
 
           cp icon-512.png \
             android/app/src/main/res/drawable-nodpi/game_icon.png
 
-          for f in icon-180.png icon-192.png icon-512.png manifest.webmanifest; do
-            if [ -f "$f" ]; then
-              cp "$f" android/app/src/main/assets/
+          for file in \
+            icon-180.png \
+            icon-192.png \
+            icon-512.png \
+            manifest.webmanifest
+          do
+            if [ -f "$file" ]; then
+              cp "$file" android/app/src/main/assets/
             fi
           done
 
-          # Android already contains the offline game files.
-          # Disable the website service worker in the APK copy only.
+          for folder in \
+            assets \
+            images \
+            sounds \
+            audio \
+            css \
+            js \
+            fonts
+          do
+            if [ -d "$folder" ]; then
+              cp -r "$folder" android/app/src/main/assets/
+            fi
+          done
+
+          echo "Game resources copied"
+
+          ls -lah android/app/src/main/assets
+
+      # ==========================================
+      # 8. 安卓本地运行适配
+      # 不修改GitHub上的原始网页
+      # ==========================================
+
+      - name: Prepare offline game
+        shell: bash
+        run: |
+          set -euo pipefail
+
           python3 - <<'PY'
           from pathlib import Path
           import re
 
-          path = Path("android/app/src/main/assets/index.html")
-          html = path.read_text(encoding="utf-8-sig")
+          path = Path(
+              "android/app/src/main/assets/index.html"
+          )
+
+          html = path.read_text(
+              encoding="utf-8-sig"
+          )
+
+          if "</head>" not in html:
+              raise RuntimeError(
+                  "Invalid HTML: missing head"
+              )
+
+          if "</body>" not in html:
+              raise RuntimeError(
+                  "Invalid HTML: missing body"
+              )
 
           html = re.sub(
-              r"navigator\.serviceWorker\.register\([^)]*\)",
-              "Promise.resolve()",
+              r"navigator\.serviceWorker\.register\s*\([^)]*\)",
+              "Promise.resolve(null)",
               html
           )
 
+          android_style = """
+          <style>
+          html {
+              overscroll-behavior: none;
+              -webkit-tap-highlight-color: transparent;
+          }
+
+          body {
+              overscroll-behavior: none;
+              touch-action: manipulation;
+              -webkit-user-select: none;
+              user-select: none;
+          }
+
+          button {
+              touch-action: manipulation;
+          }
+          </style>
+          """
+
           html = html.replace(
               "</head>",
-              """
-              <style>
-              html,body{
-                overscroll-behavior:none;
-                -webkit-tap-highlight-color:transparent;
-                touch-action:manipulation;
-              }
-              </style>
-              </head>
-              """
+              android_style + "\n</head>",
+              1
           )
 
-          path.write_text(html, encoding="utf-8")
+          path.write_text(
+              html,
+              encoding="utf-8"
+          )
+
+          print("Offline Android game prepared")
+          print("HTML size:", path.stat().st_size)
+
+          checks = {
+              "Landing sound": "landingSound",
+              "Explosion sound": "explosionSound",
+              "Game save": "localStorage",
+              "Hammer": "hammer",
+              "Shuffle": "shuffle",
+              "Undo": "undo"
+          }
+
+          for name, keyword in checks.items():
+              if keyword in html:
+                  print(name, "FOUND")
+              else:
+                  print(name, "NOT DETECTED")
           PY
+
+      # ==========================================
+      # 9. 创建Gradle工程配置
+      # ==========================================
+
+      - name: Create Gradle configuration
+        shell: bash
+        run: |
+          set -euo pipefail
 
           cat > android/settings.gradle <<'EOF'
           pluginManagement {
@@ -112,6 +351,7 @@ jobs:
           }
 
           rootProject.name = "StarPop"
+
           include ':app'
           EOF
 
@@ -124,7 +364,11 @@ jobs:
           cat > android/gradle.properties <<'EOF'
           android.useAndroidX=true
           android.nonTransitiveRClass=true
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          org.gradle.jvmargs=-Xmx3072m -Dfile.encoding=UTF-8
+          org.gradle.daemon=false
+          org.gradle.parallel=false
+          org.gradle.workers.max=2
+          org.gradle.caching=true
           EOF
 
           cat > android/app/build.gradle <<'EOF'
@@ -133,55 +377,113 @@ jobs:
           }
 
           android {
+
               namespace 'com.shaoyu.starpop'
+
               compileSdk 35
 
+              buildToolsVersion "35.0.0"
+
               defaultConfig {
-                  applicationId 'com.shaoyu.starpop'
+
+                  applicationId "com.shaoyu.starpop"
+
                   minSdk 24
+
                   targetSdk 35
+
                   versionCode 1
-                  versionName "1.0"
+
+                  versionName "1.0.0"
+
               }
 
               compileOptions {
+
                   sourceCompatibility JavaVersion.VERSION_17
+
                   targetCompatibility JavaVersion.VERSION_17
+
               }
 
               buildTypes {
+
                   debug {
+
                       debuggable false
+
+                      minifyEnabled false
+
+                      shrinkResources false
+
+                      signingConfig signingConfigs.debug
+
                   }
+
               }
+
           }
 
           dependencies {
+
               implementation 'androidx.webkit:webkit:1.12.1'
+
           }
           EOF
 
+          echo "Gradle configuration ready"
+
+      # ==========================================
+      # 10. 创建AndroidManifest
+      # 不申请网络权限
+      # ==========================================
+
+      - name: Create Android Manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+
           cat > android/app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
+
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
               <application
+
                   android:allowBackup="false"
+
                   android:hardwareAccelerated="true"
+
                   android:icon="@drawable/game_icon"
-                  android:label="星星爆爆乐"
+
+                  android:roundIcon="@drawable/game_icon"
+
+                  android:label="@string/app_name"
+
                   android:usesCleartextTraffic="false"
-                  android:theme="@style/AppTheme">
+
+                  android:theme="@style/AppTheme"
+
+                  android:supportsRtl="true">
 
                   <activity
+
                       android:name=".MainActivity"
+
                       android:exported="true"
+
                       android:screenOrientation="portrait"
-                      android:configChanges="orientation|screenSize|keyboardHidden">
+
+                      android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize">
 
                       <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
+
+                          <action
+                              android:name="android.intent.action.MAIN" />
+
+                          <category
+                              android:name="android.intent.category.LAUNCHER" />
+
                       </intent-filter>
 
                   </activity>
@@ -191,37 +493,93 @@ jobs:
           </manifest>
           EOF
 
-          cat > android/app/src/main/res/values/styles.xml <<'EOF'
+          echo "AndroidManifest created"
+
+      # ==========================================
+      # 11. 应用名称和主题
+      # ==========================================
+
+      - name: Create Android theme
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cat > android/app/src/main/res/values/strings.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
+
           <resources>
 
-              <style name="AppTheme"
+              <string name="app_name">星星爆爆乐</string>
+
+          </resources>
+          EOF
+
+          cat > android/app/src/main/res/values/styles.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+
+          <resources>
+
+              <style
+                  name="AppTheme"
                   parent="android:style/Theme.Material.NoActionBar">
 
-                  <item name="android:windowNoTitle">true</item>
-                  <item name="android:windowBackground">#211447</item>
-                  <item name="android:colorAccent">#FFDF65</item>
-                  <item name="android:statusBarColor">#211447</item>
-                  <item name="android:navigationBarColor">#211447</item>
+                  <item name="android:windowNoTitle">
+                      true
+                  </item>
+
+                  <item name="android:windowBackground">
+                      #211447
+                  </item>
+
+                  <item name="android:colorAccent">
+                      #FFDF65
+                  </item>
+
+                  <item name="android:statusBarColor">
+                      #211447
+                  </item>
+
+                  <item name="android:navigationBarColor">
+                      #211447
+                  </item>
+
+                  <item name="android:windowActionModeOverlay">
+                      true
+                  </item>
 
               </style>
 
           </resources>
           EOF
 
+          echo "Theme created"
+
+      # ==========================================
+      # 12. 创建安卓游戏主程序
+      # ==========================================
+
+      - name: Create Android MainActivity
+        shell: bash
+        run: |
+          set -euo pipefail
+
           cat > android/app/src/main/java/com/shaoyu/starpop/MainActivity.java <<'EOF'
           package com.shaoyu.starpop;
 
+          import android.annotation.SuppressLint;
           import android.app.Activity;
-          import android.os.Bundle;
           import android.graphics.Color;
           import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
           import android.view.View;
-          import android.webkit.WebView;
-          import android.webkit.WebSettings;
-          import android.webkit.WebViewClient;
+          import android.view.WindowInsets;
+          import android.view.WindowInsetsController;
           import android.webkit.WebResourceRequest;
           import android.webkit.WebResourceResponse;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
 
           import androidx.webkit.WebViewAssetLoader;
 
@@ -234,6 +592,7 @@ jobs:
               private static final String GAME_URL =
                   "https://appassets.androidplatform.net/assets/index.html";
 
+              @SuppressLint("SetJavaScriptEnabled")
               @Override
               protected void onCreate(Bundle savedInstanceState) {
 
@@ -246,20 +605,38 @@ jobs:
                   );
 
                   game.setVerticalScrollBarEnabled(false);
+
                   game.setHorizontalScrollBarEnabled(false);
-                  game.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+                  game.setOverScrollMode(
+                      View.OVER_SCROLL_NEVER
+                  );
+
+                  game.setHapticFeedbackEnabled(false);
 
                   WebSettings settings = game.getSettings();
 
                   settings.setJavaScriptEnabled(true);
+
                   settings.setDomStorageEnabled(true);
 
                   settings.setAllowFileAccess(false);
+
                   settings.setAllowContentAccess(false);
 
                   settings.setSupportZoom(false);
+
                   settings.setBuiltInZoomControls(false);
+
                   settings.setDisplayZoomControls(false);
+
+                  settings.setJavaScriptCanOpenWindowsAutomatically(false);
+
+                  settings.setSupportMultipleWindows(false);
+
+                  settings.setTextZoom(100);
+
+                  settings.setDefaultTextEncodingName("UTF-8");
 
                   settings.setMediaPlaybackRequiresUserGesture(false);
 
@@ -267,11 +644,15 @@ jobs:
                       WebSettings.MIXED_CONTENT_NEVER_ALLOW
                   );
 
-                  WebViewAssetLoader loader =
+                  WebView.setWebContentsDebuggingEnabled(false);
+
+                  final WebViewAssetLoader loader =
                       new WebViewAssetLoader.Builder()
                           .addPathHandler(
                               "/assets/",
-                              new WebViewAssetLoader.AssetsPathHandler(this)
+                              new WebViewAssetLoader.AssetsPathHandler(
+                                  getApplicationContext()
+                              )
                           )
                           .build();
 
@@ -298,7 +679,9 @@ jobs:
                               404,
                               "Not Found",
                               null,
-                              new ByteArrayInputStream(new byte[0])
+                              new ByteArrayInputStream(
+                                  new byte[0]
+                              )
                           );
                       }
 
@@ -307,11 +690,23 @@ jobs:
                           WebView view,
                           WebResourceRequest request
                       ) {
-                          return !GAME_URL.equals(
-                              request.getUrl().toString()
-                          );
+
+                          String url =
+                              request.getUrl().toString();
+
+                          return !GAME_URL.equals(url);
                       }
 
+                      @Override
+                      public void onPageFinished(
+                          WebView view,
+                          String url
+                      ) {
+
+                          super.onPageFinished(view,url);
+
+                          enterFullscreen();
+                      }
                   });
 
                   setContentView(game);
@@ -323,20 +718,53 @@ jobs:
 
               private void enterFullscreen() {
 
-                  getWindow().getDecorView().setSystemUiVisibility(
-                      View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                      | View.SYSTEM_UI_FLAG_FULLSCREEN
-                      | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                      | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                  );
+                  if (Build.VERSION.SDK_INT >= 30) {
+
+                      WindowInsetsController controller =
+                          getWindow().getInsetsController();
+
+                      if (controller != null) {
+
+                          controller.hide(
+                              WindowInsets.Type.systemBars()
+                          );
+
+                          controller.setSystemBarsBehavior(
+                              WindowInsetsController
+                              .BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                          );
+                      }
+
+                  } else {
+
+                      getWindow()
+                          .getDecorView()
+                          .setSystemUiVisibility(
+
+                              View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+
+                              | View.SYSTEM_UI_FLAG_FULLSCREEN
+
+                              | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+
+                              | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+
+                              | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+
+                              | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                          );
+                  }
               }
 
               @Override
               public void onWindowFocusChanged(boolean hasFocus) {
+
                   super.onWindowFocusChanged(hasFocus);
 
                   if (hasFocus) {
+
                       enterFullscreen();
+
                   }
               }
 
@@ -344,8 +772,11 @@ jobs:
               protected void onPause() {
 
                   if (game != null) {
+
                       game.onPause();
+
                       game.pauseTimers();
+
                   }
 
                   super.onPause();
@@ -357,8 +788,11 @@ jobs:
                   super.onResume();
 
                   if (game != null) {
+
                       game.resumeTimers();
+
                       game.onResume();
+
                   }
 
                   enterFullscreen();
@@ -368,9 +802,15 @@ jobs:
               protected void onDestroy() {
 
                   if (game != null) {
+
                       game.stopLoading();
+
+                      game.removeAllViews();
+
                       game.destroy();
+
                       game = null;
+
                   }
 
                   super.onDestroy();
@@ -378,26 +818,203 @@ jobs:
           }
           EOF
 
+          echo "MainActivity created"
+
+      # ==========================================
+      # 13. 检查完整工程
+      # ==========================================
+
+      - name: Verify Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Project structure:"
+
+          find android -type f | sort
+
+          test -s android/settings.gradle
+
+          test -s android/build.gradle
+
+          test -s android/app/build.gradle
+
+          test -s android/app/src/main/AndroidManifest.xml
+
+          test -s android/app/src/main/assets/index.html
+
+          test -s android/app/src/main/res/drawable-nodpi/game_icon.png
+
+          test -s android/app/src/main/java/com/shaoyu/starpop/MainActivity.java
+
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          for file in Path("android/app/src/main").rglob("*.xml"):
+              ET.parse(file)
+              print("XML OK:", file)
+          PY
+
+          echo "Android project verified"
+
+      # ==========================================
+      # 14. 正式开始编译APK
+      # ==========================================
+
       - name: Compile Android APK
         working-directory: android
+        shell: bash
         run: |
-          gradle :app:assembleDebug --no-daemon --stacktrace
+          set -euo pipefail
 
-      - name: Verify APK
+          echo "=================================="
+          echo "Building StarPop APK"
+          echo "=================================="
+
+          gradle :app:assembleDebug \
+            --no-daemon \
+            --stacktrace \
+            --console=plain \
+            2>&1 | tee ../android-build.log
+
+          echo "Android compilation completed"
+
+      # ==========================================
+      # 15. 检查APK及数字签名
+      # ==========================================
+
+      - name: Verify APK signature
+        shell: bash
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk StarPop.apk
+          set -euo pipefail
 
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify \
-            --verbose StarPop.apk
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
 
-          unzip -l StarPop.apk | grep 'assets/index.html'
+          if [ ! -s "$APK" ]; then
+            echo "::error::APK file was not generated"
+            exit 1
+          fi
 
-          sha256sum StarPop.apk
+          cp "$APK" StarPop.apk
 
-      - name: Download StarPop APK
-        uses: actions/upload-artifact@v4
+          echo "APK file generated"
+
+          ls -lh StarPop.apk
+
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" \
+            verify \
+            --verbose \
+            StarPop.apk
+
+          echo "APK signature verified"
+
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+
+          with zipfile.ZipFile("StarPop.apk") as apk:
+
+              damaged = apk.testzip()
+
+              if damaged:
+                  raise RuntimeError(
+                      "Damaged APK entry: " + damaged
+                  )
+
+              files = apk.namelist()
+
+              required = [
+                  "AndroidManifest.xml",
+                  "assets/index.html"
+              ]
+
+              for name in required:
+                  if name not in files:
+                      raise RuntimeError(
+                          "Missing APK resource: " + name
+                      )
+
+              bundled = apk.read("assets/index.html")
+
+              original = Path(
+                  "android/app/src/main/assets/index.html"
+              ).read_bytes()
+
+              if bundled != original:
+                  raise RuntimeError(
+                      "Game resource verification failed"
+                  )
+
+              print("APK archive verified")
+              print("Offline game resource verified")
+              print("APK entries:", len(files))
+
+          PY
+
+          sha256sum StarPop.apk > SHA256.txt
+
+          cat SHA256.txt
+
+          echo "=================================="
+          echo "StarPop APK successfully generated"
+          echo "=================================="
+
+      # ==========================================
+      # 16. 上传APK安装包
+      # ==========================================
+
+      - name: Upload StarPop APK
+        uses: actions/upload-artifact@v6
         with:
           name: StarPop-Android
-          path: StarPop.apk
+          path: |
+            StarPop.apk
+            SHA256.txt
           if-no-files-found: error
           retention-days: 30
+          compression-level: 0
+
+      # ==========================================
+      # 17. 失败时保存编译日志
+      # ==========================================
+
+      - name: Upload build error log
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: StarPop-Build-Error
+          path: android-build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # ==========================================
+      # 18. 输出编译成功信息
+      # ==========================================
+
+      - name: Build completed
+        shell: bash
+        run: |
+          echo "=================================="
+          echo "星星爆爆乐 Android APK 编译成功"
+          echo "=================================="
+          echo "应用名称：星星爆爆乐"
+          echo "应用版本：1.0.0"
+          echo "安装包：StarPop.apk"
+          echo "最低系统：Android 7.0"
+          echo "游戏模式：本地离线运行"
+          echo "=================================="
+
+          {
+            echo "## StarPop Android APK"
+            echo ""
+            echo "Build successful."
+            echo ""
+            echo "- App: 星星爆爆乐"
+            echo "- Version: 1.0.0"
+            echo "- APK: StarPop.apk"
+            echo "- Artifact: StarPop-Android"
+            echo "- Minimum Android version: 7.0"
+            echo "- Offline game resources verified"
+            echo "- APK signature verified"
+          } >> "$GITHUB_STEP_SUMMARY"
