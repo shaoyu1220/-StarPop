@@ -1,0 +1,403 @@
+name: StarPop Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build StarPop APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download game files
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Check game files
+        run: |
+          test -s index.html
+          test -s icon-512.png
+          echo "Game files ready"
+          ls -lh
+
+      - name: Create Android project
+        run: |
+          mkdir -p android/app/src/main/java/com/shaoyu/starpop
+          mkdir -p android/app/src/main/assets
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          mkdir -p android/app/src/main/res/values
+
+          cp index.html android/app/src/main/assets/
+
+          cp icon-512.png \
+            android/app/src/main/res/drawable-nodpi/game_icon.png
+
+          for f in icon-180.png icon-192.png icon-512.png manifest.webmanifest; do
+            if [ -f "$f" ]; then
+              cp "$f" android/app/src/main/assets/
+            fi
+          done
+
+          # Android already contains the offline game files.
+          # Disable the website service worker in the APK copy only.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/src/main/assets/index.html")
+          html = path.read_text(encoding="utf-8-sig")
+
+          html = re.sub(
+              r"navigator\.serviceWorker\.register\([^)]*\)",
+              "Promise.resolve()",
+              html
+          )
+
+          html = html.replace(
+              "</head>",
+              """
+              <style>
+              html,body{
+                overscroll-behavior:none;
+                -webkit-tap-highlight-color:transparent;
+                touch-action:manipulation;
+              }
+              </style>
+              </head>
+              """
+          )
+
+          path.write_text(html, encoding="utf-8")
+          PY
+
+          cat > android/settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+
+          rootProject.name = "StarPop"
+          include ':app'
+          EOF
+
+          cat > android/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.9.2' apply false
+          }
+          EOF
+
+          cat > android/gradle.properties <<'EOF'
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          EOF
+
+          cat > android/app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.shaoyu.starpop'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.shaoyu.starpop'
+                  minSdk 24
+                  targetSdk 35
+                  versionCode 1
+                  versionName "1.0"
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+
+              buildTypes {
+                  debug {
+                      debuggable false
+                  }
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.webkit:webkit:1.12.1'
+          }
+          EOF
+
+          cat > android/app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <application
+                  android:allowBackup="false"
+                  android:hardwareAccelerated="true"
+                  android:icon="@drawable/game_icon"
+                  android:label="星星爆爆乐"
+                  android:usesCleartextTraffic="false"
+                  android:theme="@style/AppTheme">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:screenOrientation="portrait"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
+
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+
+                  </activity>
+
+              </application>
+
+          </manifest>
+          EOF
+
+          cat > android/app/src/main/res/values/styles.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+
+              <style name="AppTheme"
+                  parent="android:style/Theme.Material.NoActionBar">
+
+                  <item name="android:windowNoTitle">true</item>
+                  <item name="android:windowBackground">#211447</item>
+                  <item name="android:colorAccent">#FFDF65</item>
+                  <item name="android:statusBarColor">#211447</item>
+                  <item name="android:navigationBarColor">#211447</item>
+
+              </style>
+
+          </resources>
+          EOF
+
+          cat > android/app/src/main/java/com/shaoyu/starpop/MainActivity.java <<'EOF'
+          package com.shaoyu.starpop;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.view.View;
+          import android.webkit.WebView;
+          import android.webkit.WebSettings;
+          import android.webkit.WebViewClient;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebResourceResponse;
+
+          import androidx.webkit.WebViewAssetLoader;
+
+          import java.io.ByteArrayInputStream;
+
+          public class MainActivity extends Activity {
+
+              private WebView game;
+
+              private static final String GAME_URL =
+                  "https://appassets.androidplatform.net/assets/index.html";
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+
+                  super.onCreate(savedInstanceState);
+
+                  game = new WebView(this);
+
+                  game.setBackgroundColor(
+                      Color.parseColor("#211447")
+                  );
+
+                  game.setVerticalScrollBarEnabled(false);
+                  game.setHorizontalScrollBarEnabled(false);
+                  game.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+                  WebSettings settings = game.getSettings();
+
+                  settings.setJavaScriptEnabled(true);
+                  settings.setDomStorageEnabled(true);
+
+                  settings.setAllowFileAccess(false);
+                  settings.setAllowContentAccess(false);
+
+                  settings.setSupportZoom(false);
+                  settings.setBuiltInZoomControls(false);
+                  settings.setDisplayZoomControls(false);
+
+                  settings.setMediaPlaybackRequiresUserGesture(false);
+
+                  settings.setMixedContentMode(
+                      WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                  );
+
+                  WebViewAssetLoader loader =
+                      new WebViewAssetLoader.Builder()
+                          .addPathHandler(
+                              "/assets/",
+                              new WebViewAssetLoader.AssetsPathHandler(this)
+                          )
+                          .build();
+
+                  game.setWebViewClient(new WebViewClient() {
+
+                      @Override
+                      public WebResourceResponse shouldInterceptRequest(
+                          WebView view,
+                          WebResourceRequest request
+                      ) {
+
+                          Uri uri = request.getUrl();
+
+                          WebResourceResponse response =
+                              loader.shouldInterceptRequest(uri);
+
+                          if (response != null) {
+                              return response;
+                          }
+
+                          return new WebResourceResponse(
+                              "text/plain",
+                              "UTF-8",
+                              404,
+                              "Not Found",
+                              null,
+                              new ByteArrayInputStream(new byte[0])
+                          );
+                      }
+
+                      @Override
+                      public boolean shouldOverrideUrlLoading(
+                          WebView view,
+                          WebResourceRequest request
+                      ) {
+                          return !GAME_URL.equals(
+                              request.getUrl().toString()
+                          );
+                      }
+
+                  });
+
+                  setContentView(game);
+
+                  enterFullscreen();
+
+                  game.loadUrl(GAME_URL);
+              }
+
+              private void enterFullscreen() {
+
+                  getWindow().getDecorView().setSystemUiVisibility(
+                      View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                      | View.SYSTEM_UI_FLAG_FULLSCREEN
+                      | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                      | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                  );
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+
+                  if (hasFocus) {
+                      enterFullscreen();
+                  }
+              }
+
+              @Override
+              protected void onPause() {
+
+                  if (game != null) {
+                      game.onPause();
+                      game.pauseTimers();
+                  }
+
+                  super.onPause();
+              }
+
+              @Override
+              protected void onResume() {
+
+                  super.onResume();
+
+                  if (game != null) {
+                      game.resumeTimers();
+                      game.onResume();
+                  }
+
+                  enterFullscreen();
+              }
+
+              @Override
+              protected void onDestroy() {
+
+                  if (game != null) {
+                      game.stopLoading();
+                      game.destroy();
+                      game = null;
+                  }
+
+                  super.onDestroy();
+              }
+          }
+          EOF
+
+      - name: Compile Android APK
+        working-directory: android
+        run: |
+          gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Verify APK
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk StarPop.apk
+
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify \
+            --verbose StarPop.apk
+
+          unzip -l StarPop.apk | grep 'assets/index.html'
+
+          sha256sum StarPop.apk
+
+      - name: Download StarPop APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: StarPop-Android
+          path: StarPop.apk
+          if-no-files-found: error
+          retention-days: 30
